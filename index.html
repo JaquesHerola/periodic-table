@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Periodic Table">
+<meta name="description" content="Interactive Periodic Table of Elements">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.svg">
+<title>Periodic Table</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f4;
+    --bg3: #e8e8e6;
+    --text: #1a1a1a;
+    --text2: #555553;
+    --text3: #888780;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.22);
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --bg2: #2c2c2e;
+      --bg3: #3a3a3c;
+      --text: #f2f2f0;
+      --text2: #aeaead;
+      --text3: #666664;
+      --border: rgba(255,255,255,0.10);
+      --border2: rgba(255,255,255,0.20);
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  #app { padding: 12px; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 500; margin-bottom: 10px; }
+
+  #controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  #search {
+    flex: 1; min-width: 140px; font-size: 13px; padding: 6px 10px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg2); color: var(--text); outline: none;
+  }
+  #search:focus { border-color: #378ADD; }
+  .filter-btn {
+    font-size: 11px; padding: 5px 9px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: transparent; color: var(--text2); cursor: pointer;
+  }
+  .filter-btn.active, .filter-btn:hover { background: var(--bg3); color: var(--text); }
+
+  #legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .leg { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--text2); }
+  .leg-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
+
+  #grid { display: grid; grid-template-columns: repeat(18, 1fr); gap: 2px; }
+  .cell {
+    aspect-ratio: 1; border-radius: 3px;
+    border: 0.5px solid var(--border);
+    cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 2px;
+    transition: transform 0.1s; position: relative; min-width: 0;
+  }
+  .cell:hover { transform: scale(1.18); z-index: 10; border-color: var(--border2); }
+  .cell.dim { opacity: 0.12; }
+  .cell.empty { border: none; background: transparent !important; cursor: default; pointer-events: none; }
+  .cell.placeholder { cursor: default; pointer-events: none; font-size: 6px; display: flex; align-items: center; justify-content: center; }
+  .cell .num { font-size: 7px; color: var(--text3); line-height: 1; }
+  .cell .sym { font-size: 12px; font-weight: 500; line-height: 1.2; }
+  .cell .nm  { font-size: 5px; color: var(--text2); line-height: 1; white-space: nowrap; overflow: hidden; width: 100%; text-align: center; }
+  .gap-row { grid-column: 1 / -1; height: 5px; }
+
+  #panel {
+    display: none; margin-top: 12px;
+    background: var(--bg); border: 0.5px solid var(--border2);
+    border-radius: var(--radius-lg); padding: 14px 16px;
+  }
+  #panel.visible { display: block; }
+  .ph { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+  .psym { font-size: 52px; font-weight: 500; line-height: 1; }
+  .pname { font-size: 20px; font-weight: 500; }
+  .pcat  { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .pconf { font-size: 11px; color: var(--text3); margin-top: 3px; font-family: monospace; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 2px; }
+  .stat { background: var(--bg2); border-radius: var(--radius); padding: 8px 10px; }
+  .slabel { font-size: 10px; color: var(--text2); }
+  .sval   { font-size: 14px; font-weight: 500; margin-top: 2px; }
+  .more-btn {
+    margin-top: 12px; font-size: 12px; padding: 6px 12px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: transparent; color: var(--text); cursor: pointer;
+  }
+  .more-btn:hover { background: var(--bg2); }
+
+  @media (max-width: 600px) {
+    #app { padding: 8px; }
+    .cell .sym { font-size: 9px; }
+    .cell .num { font-size: 5.5px; }
+    .cell .nm  { display: none; }
+    .psym { font-size: 38px; }
+    .pname { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Periodic Table</h1>
+  <div id="controls">
+    <input type="text" id="search" placeholder="Search element, symbol, or number…" oninput="doSearch(this.value)" />
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('nonmetal',this)">Nonmetals</button>
+    <button class="filter-btn" onclick="setFilter('metal',this)">Metals</button>
+    <button class="filter-btn" onclick="setFilter('metalloid',this)">Metalloids</button>
+    <button class="filter-btn" onclick="setFilter('noble',this)">Noble gases</button>
+  </div>
+  <div id="legend"></div>
+  <div id="grid"></div>
+  <div id="panel"></div>
+</div>
+<script>
+const CATS = {
+  'alkali-metal':     { label:'Alkali metal',         color:'#E24B4A' },
+  'alkaline-earth':   { label:'Alkaline earth',       color:'#EF9F27' },
+  'transition-metal': { label:'Transition metal',     color:'#7F77DD' },
+  'post-transition':  { label:'Post-transition metal',color:'#1D9E75' },
+  'metalloid':        { label:'Metalloid',            color:'#639922' },
+  'nonmetal':         { label:'Nonmetal',             color:'#378ADD' },
+  'halogen':          { label:'Halogen',              color:'#D4537E' },
+  'noble-gas':        { label:'Noble gas',            color:'#888780' },
+  'lanthanide':       { label:'Lanthanide',           color:'#D85A30' },
+  'actinide':         { label:'Actinide',             color:'#993C1D' },
+};
+const FILTER_MAP = {
+  nonmetal:  ['nonmetal','halogen','noble-gas'],
+  metal:     ['alkali-metal','alkaline-earth','transition-metal','post-transition','lanthanide','actinide'],
+  metalloid: ['metalloid'],
+  noble:     ['noble-gas'],
+};
+const E = [
+  {n:1,sym:'H',name:'Hydrogen',mass:1.008,cat:'nonmetal',period:1,group:1,state:'Gas',discover:'1766',config:'1s¹',en:2.20,melt:-259,boil:-253},
+  {n:2,sym:'He',name:'Helium',mass:4.003,cat:'noble-gas',period:1,group:18,state:'Gas',discover:'1868',config:'1s²',en:null,melt:null,boil:-269},
+  {n:3,sym:'Li',name:'Lithium',mass:6.941,cat:'alkali-metal',period:2,group:1,state:'Solid',discover:'1817',config:'[He] 2s¹',en:0.98,melt:181,boil:1342},
+  {n:4,sym:'Be',name:'Beryllium',mass:9.012,cat:'alkaline-earth',period:2,group:2,state:'Solid',discover:'1798',config:'[He] 2s²',en:1.57,melt:1287,boil:2471},
+  {n:5,sym:'B',name:'Boron',mass:10.81,cat:'metalloid',period:2,group:13,state:'Solid',discover:'1808',config:'[He] 2s² 2p¹',en:2.04,melt:2076,boil:3927},
+  {n:6,sym:'C',name:'Carbon',mass:12.01,cat:'nonmetal',period:2,group:14,state:'Solid',discover:'ancient',config:'[He] 2s² 2p²',en:2.55,melt:3652,boil:4027},
+  {n:7,sym:'N',name:'Nitrogen',mass:14.01,cat:'nonmetal',period:2,group:15,state:'Gas',discover:'1772',config:'[He] 2s² 2p³',en:3.04,melt:-210,boil:-196},
+  {n:8,sym:'O',name:'Oxygen',mass:16.00,cat:'nonmetal',period:2,group:16,state:'Gas',discover:'1774',config:'[He] 2s² 2p⁴',en:3.44,melt:-219,boil:-183},
+  {n:9,sym:'F',name:'Fluorine',mass:19.00,cat:'halogen',period:2,group:17,state:'Gas',discover:'1886',config:'[He] 2s² 2p⁵',en:3.98,melt:-220,boil:-188},
+  {n:10,sym:'Ne',name:'Neon',mass:20.18,cat:'noble-gas',period:2,group:18,state:'Gas',discover:'1898',config:'[He] 2s² 2p⁶',en:null,melt:-249,boil:-246},
+  {n:11,sym:'Na',name:'Sodium',mass:22.99,cat:'alkali-metal',period:3,group:1,state:'Solid',discover:'1807',config:'[Ne] 3s¹',en:0.93,melt:98,boil:883},
+  {n:12,sym:'Mg',name:'Magnesium',mass:24.31,cat:'alkaline-earth',period:3,group:2,state:'Solid',discover:'1755',config:'[Ne] 3s²',en:1.31,melt:650,boil:1090},
+  {n:13,sym:'Al',name:'Aluminium',mass:26.98,cat:'post-transition',period:3,group:13,state:'Solid',discover:'1825',config:'[Ne] 3s² 3p¹',en:1.61,melt:660,boil:2519},
+  {n:14,sym:'Si',name:'Silicon',mass:28.09,cat:'metalloid',period:3,group:14,state:'Solid',discover:'1824',config:'[Ne] 3s² 3p²',en:1.90,melt:1414,boil:3265},
+  {n:15,sym:'P',name:'Phosphorus',mass:30.97,cat:'nonmetal',period:3,group:15,state:'Solid',discover:'1669',config:'[Ne] 3s² 3p³',en:2.19,melt:44,boil:281},
+  {n:16,sym:'S',name:'Sulfur',mass:32.06,cat:'nonmetal',period:3,group:16,state:'Solid',discover:'ancient',config:'[Ne] 3s² 3p⁴',en:2.58,melt:113,boil:445},
+  {n:17,sym:'Cl',name:'Chlorine',mass:35.45,cat:'halogen',period:3,group:17,state:'Gas',discover:'1774',config:'[Ne] 3s² 3p⁵',en:3.16,melt:-102,boil:-34},
+  {n:18,sym:'Ar',name:'Argon',mass:39.95,cat:'noble-gas',period:3,group:18,state:'Gas',discover:'1894',config:'[Ne] 3s² 3p⁶',en:null,melt:-189,boil:-186},
+  {n:19,sym:'K',name:'Potassium',mass:39.10,cat:'alkali-metal',period:4,group:1,state:'Solid',discover:'1807',config:'[Ar] 4s¹',en:0.82,melt:64,boil:759},
+  {n:20,sym:'Ca',name:'Calcium',mass:40.08,cat:'alkaline-earth',period:4,group:2,state:'Solid',discover:'1808',config:'[Ar] 4s²',en:1.00,melt:842,boil:1484},
+  {n:21,sym:'Sc',name:'Scandium',mass:44.96,cat:'transition-metal',period:4,group:3,state:'Solid',discover:'1879',config:'[Ar] 3d¹ 4s²',en:1.36,melt:1541,boil:2836},
+  {n:22,sym:'Ti',name:'Titanium',mass:47.87,cat:'transition-metal',period:4,group:4,state:'Solid',discover:'1791',config:'[Ar] 3d² 4s²',en:1.54,melt:1668,boil:3287},
+  {n:23,sym:'V',name:'Vanadium',mass:50.94,cat:'transition-metal',period:4,group:5,state:'Solid',discover:'1801',config:'[Ar] 3d³ 4s²',en:1.63,melt:1910,boil:3407},
+  {n:24,sym:'Cr',name:'Chromium',mass:52.00,cat:'transition-metal',period:4,group:6,state:'Solid',discover:'1798',config:'[Ar] 3d⁵ 4s¹',en:1.66,melt:1907,boil:2671},
+  {n:25,sym:'Mn',name:'Manganese',mass:54.94,cat:'transition-metal',period:4,group:7,state:'Solid',discover:'1774',config:'[Ar] 3d⁵ 4s²',en:1.55,melt:1246,boil:2061},
+  {n:26,sym:'Fe',name:'Iron',mass:55.85,cat:'transition-metal',period:4,group:8,state:'Solid',discover:'ancient',config:'[Ar] 3d⁶ 4s²',en:1.83,melt:1538,boil:2861},
+  {n:27,sym:'Co',name:'Cobalt',mass:58.93,cat:'transition-metal',period:4,group:9,state:'Solid',discover:'1735',config:'[Ar] 3d⁷ 4s²',en:1.88,melt:1495,boil:2927},
+  {n:28,sym:'Ni',name:'Nickel',mass:58.69,cat:'transition-metal',period:4,group:10,state:'Solid',discover:'1751',config:'[Ar] 3d⁸ 4s²',en:1.91,melt:1455,boil:2913},
+  {n:29,sym:'Cu',name:'Copper',mass:63.55,cat:'transition-metal',period:4,group:11,state:'Solid',discover:'ancient',config:'[Ar] 3d¹⁰ 4s¹',en:1.90,melt:1085,boil:2562},
+  {n:30,sym:'Zn',name:'Zinc',mass:65.38,cat:'transition-metal',period:4,group:12,state:'Solid',discover:'ancient',config:'[Ar] 3d¹⁰ 4s²',en:1.65,melt:420,boil:907},
+  {n:31,sym:'Ga',name:'Gallium',mass:69.72,cat:'post-transition',period:4,group:13,state:'Solid',discover:'1875',config:'[Ar] 3d¹⁰ 4s² 4p¹',en:1.81,melt:30,boil:2204},
+  {n:32,sym:'Ge',name:'Germanium',mass:72.63,cat:'metalloid',period:4,group:14,state:'Solid',discover:'1886',config:'[Ar] 3d¹⁰ 4s² 4p²',en:2.01,melt:938,boil:2820},
+  {n:33,sym:'As',name:'Arsenic',mass:74.92,cat:'metalloid',period:4,group:15,state:'Solid',discover:'ancient',config:'[Ar] 3d¹⁰ 4s² 4p³',en:2.18,melt:817,boil:614},
+  {n:34,sym:'Se',name:'Selenium',mass:78.97,cat:'nonmetal',period:4,group:16,state:'Solid',discover:'1817',config:'[Ar] 3d¹⁰ 4s² 4p⁴',en:2.55,melt:221,boil:685},
+  {n:35,sym:'Br',name:'Bromine',mass:79.90,cat:'halogen',period:4,group:17,state:'Liquid',discover:'1826',config:'[Ar] 3d¹⁰ 4s² 4p⁵',en:2.96,melt:-7,boil:59},
+  {n:36,sym:'Kr',name:'Krypton',mass:83.80,cat:'noble-gas',period:4,group:18,state:'Gas',discover:'1898',config:'[Ar] 3d¹⁰ 4s² 4p⁶',en:3.00,melt:-157,boil:-153},
+  {n:37,sym:'Rb',name:'Rubidium',mass:85.47,cat:'alkali-metal',period:5,group:1,state:'Solid',discover:'1861',config:'[Kr] 5s¹',en:0.82,melt:39,boil:688},
+  {n:38,sym:'Sr',name:'Strontium',mass:87.62,cat:'alkaline-earth',period:5,group:2,state:'Solid',discover:'1790',config:'[Kr] 5s²',en:0.95,melt:777,boil:1382},
+  {n:39,sym:'Y',name:'Yttrium',mass:88.91,cat:'transition-metal',period:5,group:3,state:'Solid',discover:'1794',config:'[Kr] 4d¹ 5s²',en:1.22,melt:1522,boil:3345},
+  {n:40,sym:'Zr',name:'Zirconium',mass:91.22,cat:'transition-metal',period:5,group:4,state:'Solid',discover:'1789',config:'[Kr] 4d² 5s²',en:1.33,melt:1855,boil:4409},
+  {n:41,sym:'Nb',name:'Niobium',mass:92.91,cat:'transition-metal',period:5,group:5,state:'Solid',discover:'1801',config:'[Kr] 4d⁴ 5s¹',en:1.60,melt:2477,boil:4744},
+  {n:42,sym:'Mo',name:'Molybdenum',mass:95.96,cat:'transition-metal',period:5,group:6,state:'Solid',discover:'1778',config:'[Kr] 4d⁵ 5s¹',en:2.16,melt:2623,boil:4639},
+  {n:43,sym:'Tc',name:'Technetium',mass:98,cat:'transition-metal',period:5,group:7,state:'Solid',discover:'1937',config:'[Kr] 4d⁵ 5s²',en:1.90,melt:2157,boil:4265},
+  {n:44,sym:'Ru',name:'Ruthenium',mass:101.1,cat:'transition-metal',period:5,group:8,state:'Solid',discover:'1844',config:'[Kr] 4d⁷ 5s¹',en:2.20,melt:2334,boil:4150},
+  {n:45,sym:'Rh',name:'Rhodium',mass:102.9,cat:'transition-metal',period:5,group:9,state:'Solid',discover:'1803',config:'[Kr] 4d⁸ 5s¹',en:2.28,melt:1964,boil:3695},
+  {n:46,sym:'Pd',name:'Palladium',mass:106.4,cat:'transition-metal',period:5,group:10,state:'Solid',discover:'1803',config:'[Kr] 4d¹⁰',en:2.20,melt:1555,boil:2963},
+  {n:47,sym:'Ag',name:'Silver',mass:107.9,cat:'transition-metal',period:5,group:11,state:'Solid',discover:'ancient',config:'[Kr] 4d¹⁰ 5s¹',en:1.93,melt:962,boil:2162},
+  {n:48,sym:'Cd',name:'Cadmium',mass:112.4,cat:'transition-metal',period:5,group:12,state:'Solid',discover:'1817',config:'[Kr] 4d¹⁰ 5s²',en:1.69,melt:321,boil:767},
+  {n:49,sym:'In',name:'Indium',mass:114.8,cat:'post-transition',period:5,group:13,state:'Solid',discover:'1863',config:'[Kr] 4d¹⁰ 5s² 5p¹',en:1.78,melt:157,boil:2072},
+  {n:50,sym:'Sn',name:'Tin',mass:118.7,cat:'post-transition',period:5,group:14,state:'Solid',discover:'ancient',config:'[Kr] 4d¹⁰ 5s² 5p²',en:1.96,melt:232,boil:2602},
+  {n:51,sym:'Sb',name:'Antimony',mass:121.8,cat:'metalloid',period:5,group:15,state:'Solid',discover:'ancient',config:'[Kr] 4d¹⁰ 5s² 5p³',en:2.05,melt:631,boil:1587},
+  {n:52,sym:'Te',name:'Tellurium',mass:127.6,cat:'metalloid',period:5,group:16,state:'Solid',discover:'1782',config:'[Kr] 4d¹⁰ 5s² 5p⁴',en:2.10,melt:450,boil:988},
+  {n:53,sym:'I',name:'Iodine',mass:126.9,cat:'halogen',period:5,group:17,state:'Solid',discover:'1811',config:'[Kr] 4d¹⁰ 5s² 5p⁵',en:2.66,melt:114,boil:184},
+  {n:54,sym:'Xe',name:'Xenon',mass:131.3,cat:'noble-gas',period:5,group:18,state:'Gas',discover:'1898',config:'[Kr] 4d¹⁰ 5s² 5p⁶',en:2.60,melt:-112,boil:-108},
+  {n:55,sym:'Cs',name:'Caesium',mass:132.9,cat:'alkali-metal',period:6,group:1,state:'Solid',discover:'1860',config:'[Xe] 6s¹',en:0.79,melt:28,boil:671},
+  {n:56,sym:'Ba',name:'Barium',mass:137.3,cat:'alkaline-earth',period:6,group:2,state:'Solid',discover:'1808',config:'[Xe] 6s²',en:0.89,melt:727,boil:1897},
+  {n:57,sym:'La',name:'Lanthanum',mass:138.9,cat:'lanthanide',period:6,group:3,state:'Solid',discover:'1839',config:'[Xe] 5d¹ 6s²',en:1.10,melt:918,boil:3464},
+  {n:72,sym:'Hf',name:'Hafnium',mass:178.5,cat:'transition-metal',period:6,group:4,state:'Solid',discover:'1923',config:'[Xe] 4f¹⁴ 5d² 6s²',en:1.30,melt:2233,boil:4603},
+  {n:73,sym:'Ta',name:'Tantalum',mass:180.9,cat:'transition-metal',period:6,group:5,state:'Solid',discover:'1802',config:'[Xe] 4f¹⁴ 5d³ 6s²',en:1.50,melt:3017,boil:5458},
+  {n:74,sym:'W',name:'Tungsten',mass:183.8,cat:'transition-metal',period:6,group:6,state:'Solid',discover:'1783',config:'[Xe] 4f¹⁴ 5d⁴ 6s²',en:2.36,melt:3422,boil:5555},
+  {n:75,sym:'Re',name:'Rhenium',mass:186.2,cat:'transition-metal',period:6,group:7,state:'Solid',discover:'1925',config:'[Xe] 4f¹⁴ 5d⁵ 6s²',en:1.90,melt:3186,boil:5596},
+  {n:76,sym:'Os',name:'Osmium',mass:190.2,cat:'transition-metal',period:6,group:8,state:'Solid',discover:'1803',config:'[Xe] 4f¹⁴ 5d⁶ 6s²',en:2.20,melt:3033,boil:5012},
+  {n:77,sym:'Ir',name:'Iridium',mass:192.2,cat:'transition-metal',period:6,group:9,state:'Solid',discover:'1803',config:'[Xe] 4f¹⁴ 5d⁷ 6s²',en:2.20,melt:2446,boil:4428},
+  {n:78,sym:'Pt',name:'Platinum',mass:195.1,cat:'transition-metal',period:6,group:10,state:'Solid',discover:'1735',config:'[Xe] 4f¹⁴ 5d⁹ 6s¹',en:2.28,melt:1768,boil:3825},
+  {n:79,sym:'Au',name:'Gold',mass:197.0,cat:'transition-metal',period:6,group:11,state:'Solid',discover:'ancient',config:'[Xe] 4f¹⁴ 5d¹⁰ 6s¹',en:2.54,melt:1064,boil:2856},
+  {n:80,sym:'Hg',name:'Mercury',mass:200.6,cat:'transition-metal',period:6,group:12,state:'Liquid',discover:'ancient',config:'[Xe] 4f¹⁴ 5d¹⁰ 6s²',en:2.00,melt:-39,boil:357},
+  {n:81,sym:'Tl',name:'Thallium',mass:204.4,cat:'post-transition',period:6,group:13,state:'Solid',discover:'1861',config:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p¹',en:1.62,melt:304,boil:1473},
+  {n:82,sym:'Pb',name:'Lead',mass:207.2,cat:'post-transition',period:6,group:14,state:'Solid',discover:'ancient',config:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p²',en:2.33,melt:328,boil:1749},
+  {n:83,sym:'Bi',name:'Bismuth',mass:209.0,cat:'post-transition',period:6,group:15,state:'Solid',discover:'ancient',config:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³',en:2.02,melt:271,boil:1564},
+  {n:84,sym:'Po',name:'Polonium',mass:209,cat:'post-transition',period:6,group:16,state:'Solid',discover:'1898',config:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁴',en:2.00,melt:254,boil:962},
+  {n:85,sym:'At',name:'Astatine',mass:210,cat:'halogen',period:6,group:17,state:'Solid',discover:'1940',config:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁵',en:2.20,melt:302,boil:337},
+  {n:86,sym:'Rn',name:'Radon',mass:222,cat:'noble-gas',period:6,group:18,state:'Gas',discover:'1900',config:'[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁶',en:2.20,melt:-71,boil:-62},
+  {n:87,sym:'Fr',name:'Francium',mass:223,cat:'alkali-metal',period:7,group:1,state:'Solid',discover:'1939',config:'[Rn] 7s¹',en:0.70,melt:27,boil:677},
+  {n:88,sym:'Ra',name:'Radium',mass:226,cat:'alkaline-earth',period:7,group:2,state:'Solid',discover:'1898',config:'[Rn] 7s²',en:0.90,melt:700,boil:1737},
+  {n:89,sym:'Ac',name:'Actinium',mass:227,cat:'actinide',period:7,group:3,state:'Solid',discover:'1899',config:'[Rn] 6d¹ 7s²',en:1.10,melt:1050,boil:3200},
+  {n:104,sym:'Rf',name:'Rutherfordium',mass:267,cat:'transition-metal',period:7,group:4,state:'Solid',discover:'1964',config:'[Rn] 5f¹⁴ 6d² 7s²',en:null,melt:2100,boil:5500},
+  {n:105,sym:'Db',name:'Dubnium',mass:268,cat:'transition-metal',period:7,group:5,state:'Solid',discover:'1970',config:'[Rn] 5f¹⁴ 6d³ 7s²',en:null,melt:null,boil:null},
+  {n:106,sym:'Sg',name:'Seaborgium',mass:271,cat:'transition-metal',period:7,group:6,state:'Solid',discover:'1974',config:'[Rn] 5f¹⁴ 6d⁴ 7s²',en:null,melt:null,boil:null},
+  {n:107,sym:'Bh',name:'Bohrium',mass:272,cat:'transition-metal',period:7,group:7,state:'Solid',discover:'1981',config:'[Rn] 5f¹⁴ 6d⁵ 7s²',en:null,melt:null,boil:null},
+  {n:108,sym:'Hs',name:'Hassium',mass:270,cat:'transition-metal',period:7,group:8,state:'Solid',discover:'1984',config:'[Rn] 5f¹⁴ 6d⁶ 7s²',en:null,melt:null,boil:null},
+  {n:109,sym:'Mt',name:'Meitnerium',mass:276,cat:'transition-metal',period:7,group:9,state:'Solid',discover:'1982',config:'[Rn] 5f¹⁴ 6d⁷ 7s²',en:null,melt:null,boil:null},
+  {n:110,sym:'Ds',name:'Darmstadtium',mass:281,cat:'transition-metal',period:7,group:10,state:'Solid',discover:'1994',config:'[Rn] 5f¹⁴ 6d⁹ 7s¹',en:null,melt:null,boil:null},
+  {n:111,sym:'Rg',name:'Roentgenium',mass:280,cat:'transition-metal',period:7,group:11,state:'Solid',discover:'1994',config:'[Rn] 5f¹⁴ 6d¹⁰ 7s¹',en:null,melt:null,boil:null},
+  {n:112,sym:'Cn',name:'Copernicium',mass:285,cat:'transition-metal',period:7,group:12,state:'Gas',discover:'1996',config:'[Rn] 5f¹⁴ 6d¹⁰ 7s²',en:null,melt:null,boil:357},
+  {n:113,sym:'Nh',name:'Nihonium',mass:284,cat:'post-transition',period:7,group:13,state:'Solid',discover:'2004',config:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p¹',en:null,melt:427,boil:1130},
+  {n:114,sym:'Fl',name:'Flerovium',mass:289,cat:'post-transition',period:7,group:14,state:'Solid',discover:'1999',config:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p²',en:null,melt:null,boil:null},
+  {n:115,sym:'Mc',name:'Moscovium',mass:288,cat:'post-transition',period:7,group:15,state:'Solid',discover:'2003',config:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p³',en:null,melt:400,boil:1100},
+  {n:116,sym:'Lv',name:'Livermorium',mass:293,cat:'post-transition',period:7,group:16,state:'Solid',discover:'2000',config:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁴',en:null,melt:364,boil:762},
+  {n:117,sym:'Ts',name:'Tennessine',mass:294,cat:'halogen',period:7,group:17,state:'Solid',discover:'2010',config:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁵',en:null,melt:350,boil:610},
+  {n:118,sym:'Og',name:'Oganesson',mass:294,cat:'noble-gas',period:7,group:18,state:'Solid',discover:'2002',config:'[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁶',en:null,melt:325,boil:450},
+  {n:58,sym:'Ce',name:'Cerium',mass:140.1,cat:'lanthanide',period:8,group:4,state:'Solid',discover:'1803',config:'[Xe] 4f¹ 5d¹ 6s²',en:1.12,melt:799,boil:3443},
+  {n:59,sym:'Pr',name:'Praseodymium',mass:140.9,cat:'lanthanide',period:8,group:5,state:'Solid',discover:'1885',config:'[Xe] 4f³ 6s²',en:1.13,melt:931,boil:3520},
+  {n:60,sym:'Nd',name:'Neodymium',mass:144.2,cat:'lanthanide',period:8,group:6,state:'Solid',discover:'1885',config:'[Xe] 4f⁴ 6s²',en:1.14,melt:1021,boil:3074},
+  {n:61,sym:'Pm',name:'Promethium',mass:145,cat:'lanthanide',period:8,group:7,state:'Solid',discover:'1945',config:'[Xe] 4f⁵ 6s²',en:1.13,melt:1042,boil:3000},
+  {n:62,sym:'Sm',name:'Samarium',mass:150.4,cat:'lanthanide',period:8,group:8,state:'Solid',discover:'1879',config:'[Xe] 4f⁶ 6s²',en:1.17,melt:1074,boil:1794},
+  {n:63,sym:'Eu',name:'Europium',mass:152.0,cat:'lanthanide',period:8,group:9,state:'Solid',discover:'1901',config:'[Xe] 4f⁷ 6s²',en:1.20,melt:822,boil:1529},
+  {n:64,sym:'Gd',name:'Gadolinium',mass:157.3,cat:'lanthanide',period:8,group:10,state:'Solid',discover:'1880',config:'[Xe] 4f⁷ 5d¹ 6s²',en:1.20,melt:1313,boil:3273},
+  {n:65,sym:'Tb',name:'Terbium',mass:158.9,cat:'lanthanide',period:8,group:11,state:'Solid',discover:'1843',config:'[Xe] 4f⁹ 6s²',en:1.20,melt:1356,boil:3230},
+  {n:66,sym:'Dy',name:'Dysprosium',mass:162.5,cat:'lanthanide',period:8,group:12,state:'Solid',discover:'1886',config:'[Xe] 4f¹⁰ 6s²',en:1.22,melt:1412,boil:2567},
+  {n:67,sym:'Ho',name:'Holmium',mass:164.9,cat:'lanthanide',period:8,group:13,state:'Solid',discover:'1878',config:'[Xe] 4f¹¹ 6s²',en:1.23,melt:1474,boil:2700},
+  {n:68,sym:'Er',name:'Erbium',mass:167.3,cat:'lanthanide',period:8,group:14,state:'Solid',discover:'1843',config:'[Xe] 4f¹² 6s²',en:1.24,melt:1529,boil:2868},
+  {n:69,sym:'Tm',name:'Thulium',mass:168.9,cat:'lanthanide',period:8,group:15,state:'Solid',discover:'1879',config:'[Xe] 4f¹³ 6s²',en:1.25,melt:1545,boil:1950},
+  {n:70,sym:'Yb',name:'Ytterbium',mass:173.0,cat:'lanthanide',period:8,group:16,state:'Solid',discover:'1878',config:'[Xe] 4f¹⁴ 6s²',en:1.10,melt:819,boil:1196},
+  {n:71,sym:'Lu',name:'Lutetium',mass:175.0,cat:'lanthanide',period:8,group:17,state:'Solid',discover:'1907',config:'[Xe] 4f¹⁴ 5d¹ 6s²',en:1.27,melt:1663,boil:3402},
+  {n:90,sym:'Th',name:'Thorium',mass:232.0,cat:'actinide',period:9,group:4,state:'Solid',discover:'1829',config:'[Rn] 6d² 7s²',en:1.30,melt:1750,boil:4788},
+  {n:91,sym:'Pa',name:'Protactinium',mass:231.0,cat:'actinide',period:9,group:5,state:'Solid',discover:'1913',config:'[Rn] 5f² 6d¹ 7s²',en:1.50,melt:1572,boil:4000},
+  {n:92,sym:'U',name:'Uranium',mass:238.0,cat:'actinide',period:9,group:6,state:'Solid',discover:'1789',config:'[Rn] 5f³ 6d¹ 7s²',en:1.38,melt:1135,boil:4131},
+  {n:93,sym:'Np',name:'Neptunium',mass:237,cat:'actinide',period:9,group:7,state:'Solid',discover:'1940',config:'[Rn] 5f⁴ 6d¹ 7s²',en:1.36,melt:644,boil:4000},
+  {n:94,sym:'Pu',name:'Plutonium',mass:244,cat:'actinide',period:9,group:8,state:'Solid',discover:'1940',config:'[Rn] 5f⁶ 7s²',en:1.28,melt:640,boil:3228},
+  {n:95,sym:'Am',name:'Americium',mass:243,cat:'actinide',period:9,group:9,state:'Solid',discover:'1944',config:'[Rn] 5f⁷ 7s²',en:1.30,melt:1176,boil:2011},
+  {n:96,sym:'Cm',name:'Curium',mass:247,cat:'actinide',period:9,group:10,state:'Solid',discover:'1944',config:'[Rn] 5f⁷ 6d¹ 7s²',en:1.30,melt:1345,boil:3110},
+  {n:97,sym:'Bk',name:'Berkelium',mass:247,cat:'actinide',period:9,group:11,state:'Solid',discover:'1949',config:'[Rn] 5f⁹ 7s²',en:1.30,melt:986,boil:2627},
+  {n:98,sym:'Cf',name:'Californium',mass:251,cat:'actinide',period:9,group:12,state:'Solid',discover:'1950',config:'[Rn] 5f¹⁰ 7s²',en:1.30,melt:900,boil:1472},
+  {n:99,sym:'Es',name:'Einsteinium',mass:252,cat:'actinide',period:9,group:13,state:'Solid',discover:'1952',config:'[Rn] 5f¹¹ 7s²',en:1.30,melt:860,boil:996},
+  {n:100,sym:'Fm',name:'Fermium',mass:257,cat:'actinide',period:9,group:14,state:'Solid',discover:'1952',config:'[Rn] 5f¹² 7s²',en:1.30,melt:1527,boil:null},
+  {n:101,sym:'Md',name:'Mendelevium',mass:258,cat:'actinide',period:9,group:15,state:'Solid',discover:'1955',config:'[Rn] 5f¹³ 7s²',en:1.30,melt:827,boil:null},
+  {n:102,sym:'No',name:'Nobelium',mass:259,cat:'actinide',period:9,group:16,state:'Solid',discover:'1958',config:'[Rn] 5f¹⁴ 7s²',en:1.30,melt:827,boil:null},
+  {n:103,sym:'Lr',name:'Lawrencium',mass:262,cat:'actinide',period:9,group:17,state:'Solid',discover:'1961',config:'[Rn] 5f¹⁴ 7p¹',en:1.30,melt:1627,boil:null},
+];
+
+let activeFilter = 'all';
+
+function cellEl(el) {
+  const c = CATS[el.cat];
+  const d = document.createElement('div');
+  d.className = 'cell';
+  d.dataset.n = el.n;
+  d.style.cssText = `background:${c.color}20; border-color:${c.color}66;`;
+  d.innerHTML = `<span class="num">${el.n}</span><span class="sym" style="color:${c.color}">${el.sym}</span><span class="nm">${el.name}</span>`;
+  d.onclick = () => showPanel(el);
+  return d;
+}
+
+function emptyEl() {
+  const d = document.createElement('div'); d.className='cell empty'; return d;
+}
+
+function placeholderEl(text, cat) {
+  const c = CATS[cat];
+  const d = document.createElement('div');
+  d.className = 'cell placeholder';
+  d.style.cssText = `background:${c.color}20; border-color:${c.color}66; color:${c.color}; font-size:6px;`;
+  d.textContent = text;
+  return d;
+}
+
+function buildGrid() {
+  const grid = document.getElementById('grid');
+  const byKey = {};
+  E.forEach(el => { if(el.period<=7) byKey[`${el.period}-${el.group}`] = el; });
+
+  for(let r=1;r<=7;r++) {
+    for(let g=1;g<=18;g++) {
+      const el = byKey[`${r}-${g}`];
+      if(el) { grid.appendChild(cellEl(el)); }
+      else if(r===6 && g===3) { grid.appendChild(placeholderEl('57–71','lanthanide')); }
+      else if(r===7 && g===3) { grid.appendChild(placeholderEl('89–103','actinide')); }
+      else { grid.appendChild(emptyEl()); }
+    }
+  }
+
+  const gap1 = document.createElement('div'); gap1.className='gap-row'; grid.appendChild(gap1);
+  [emptyEl(),emptyEl(),emptyEl()].forEach(d=>grid.appendChild(d));
+  E.filter(e=>e.cat==='lanthanide').sort((a,b)=>a.n-b.n).forEach(el=>grid.appendChild(cellEl(el)));
+
+  const gap2 = document.createElement('div'); gap2.className='gap-row'; grid.appendChild(gap2);
+  [emptyEl(),emptyEl(),emptyEl()].forEach(d=>grid.appendChild(d));
+  E.filter(e=>e.cat==='actinide').sort((a,b)=>a.n-b.n).forEach(el=>grid.appendChild(cellEl(el)));
+}
+
+function buildLegend() {
+  const leg = document.getElementById('legend');
+  Object.entries(CATS).forEach(([k,v]) => {
+    const d = document.createElement('div'); d.className='leg';
+    d.innerHTML = `<div class="leg-dot" style="background:${v.color}"></div><span>${v.label}</span>`;
+    leg.appendChild(d);
+  });
+}
+
+function showPanel(el) {
+  const c = CATS[el.cat];
+  const panel = document.getElementById('panel');
+  panel.className = 'panel visible';
+  panel.innerHTML = `
+    <div class="ph">
+      <div class="psym" style="color:${c.color}">${el.sym}</div>
+      <div>
+        <div class="pname">${el.name}</div>
+        <div class="pcat">${c.label} · Period ${el.period<=7?el.period:el.period===8?6:7} · Group ${el.group}</div>
+        <div class="pconf">${el.config}</div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="slabel">Atomic number</div><div class="sval">${el.n}</div></div>
+      <div class="stat"><div class="slabel">Atomic mass</div><div class="sval">${el.mass} u</div></div>
+      <div class="stat"><div class="slabel">State (STP)</div><div class="sval">${el.state}</div></div>
+      <div class="stat"><div class="slabel">Electronegativity</div><div class="sval">${el.en??'—'}</div></div>
+      <div class="stat"><div class="slabel">Melting point</div><div class="sval">${el.melt!=null?el.melt+' °C':'—'}</div></div>
+      <div class="stat"><div class="slabel">Boiling point</div><div class="sval">${el.boil!=null?el.boil+' °C':'—'}</div></div>
+      <div class="stat"><div class="slabel">Discovered</div><div class="sval">${el.discover}</div></div>
+    </div>`;
+  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function applyDim() {
+  const q = document.getElementById('search').value.toLowerCase();
+  document.querySelectorAll('.cell[data-n]').forEach(cell => {
+    const el = E.find(e=>e.n===+cell.dataset.n);
+    if(!el) return;
+    const searchOk = !q || el.name.toLowerCase().includes(q) || el.sym.toLowerCase().includes(q) || String(el.n).includes(q);
+    const catOk = activeFilter==='all' || (FILTER_MAP[activeFilter]||[]).includes(el.cat);
+    cell.classList.toggle('dim', !searchOk || !catOk);
+  });
+}
+
+function doSearch(v) { applyDim(); }
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  applyDim();
+}
+
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+buildLegend();
+buildGrid();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="40" fill="#1a1a2e"/>
+  <rect x="16" y="16" width="50" height="50" rx="8" fill="#7F77DD" opacity="0.9"/>
+  <rect x="72" y="16" width="50" height="50" rx="8" fill="#378ADD" opacity="0.9"/>
+  <rect x="128" y="16" width="48" height="50" rx="8" fill="#888780" opacity="0.9"/>
+  <rect x="16" y="72" width="50" height="50" rx="8" fill="#E24B4A" opacity="0.9"/>
+  <rect x="72" y="72" width="50" height="50" rx="8" fill="#7F77DD" opacity="0.9"/>
+  <rect x="128" y="72" width="48" height="50" rx="8" fill="#1D9E75" opacity="0.9"/>
+  <rect x="16" y="128" width="50" height="48" rx="8" fill="#EF9F27" opacity="0.9"/>
+  <rect x="72" y="128" width="50" height="48" rx="8" fill="#639922" opacity="0.9"/>
+  <rect x="128" y="128" width="48" height="48" rx="8" fill="#D4537E" opacity="0.9"/>
+  <text x="41" y="52" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">Fe</text>
+  <text x="97" y="52" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">Au</text>
+  <text x="152" y="52" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">He</text>
+  <text x="41" y="108" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">Na</text>
+  <text x="97" y="108" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">Ti</text>
+  <text x="152" y="108" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">Cu</text>
+  <text x="41" y="162" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">Ca</text>
+  <text x="97" y="162" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">Si</text>
+  <text x="152" y="162" font-family="-apple-system,sans-serif" font-size="22" font-weight="600" fill="white" text-anchor="middle">Cl</text>
+</svg>
